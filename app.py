@@ -1,0 +1,193 @@
+
+from datetime import date
+from flask import Flask, render_template, request, session, redirect, flash
+from database import (consultar_tarefas, inserir_tarefa, buscar_tarefa, concluir_tarefa, alterar_tarefa,apagar_tarefa, reabrir_tarefa)
+
+app = Flask(__name__)
+app.secret_key = 'senai'  # Chave secreta para a sessão do Flask
+
+ADMIN_EMAIL = 'teste@teste'
+ADMIN_SENHA = '1234'
+CATEGORIAS = ["Escola", "Trabalho", "Projetos", "Pessoal", "Saúde", "Outros"]
+
+
+def validar_tarefa(nome, descricao, categoria, prazo, prioridade, prazo_atual=None):
+    erros = []
+
+    if len(nome) < 5 or len(nome) > 30 or nome.isdigit():
+        erros.append("Nome: de 5 a 30 caracteres, não só números.")
+
+    if len(descricao) > 100:
+        erros.append("Descrição: no máximo 100 caracteres.")
+
+    if len(categoria) < 5 or len(categoria) > 30 or categoria.isdigit():
+        erros.append("Categoria: de 5 a 30 caracteres, não só números.")
+
+    if prioridade not in ("ALTA", "MEDIA", "BAIXA"):
+        erros.append("Prioridade inválida.")
+
+    try:
+        data_prazo = date.fromisoformat(prazo)
+
+        if data_prazo < date.today() and prazo != prazo_atual:
+            erros.append("Prazo: a data não pode estar no passado.")
+
+    except ValueError:
+        erros.append("Prazo: informe uma data válida.")
+
+    return erros
+
+
+@app.route("/adicionar", methods=["GET", "POST"])
+def adicionar():
+
+    if request.method == "GET":
+        return render_template(
+            "formulario.html",
+            categoria=CATEGORIAS,
+            dados={},
+            erros=[]
+        )
+
+    # POST: ler o que veio do formulário
+    nomeTarefa = request.form.get("nome_tarefa", "").strip()
+    descricao = request.form.get("descricao", "").strip()
+    categoria = request.form.get("categoria", "").strip()
+    dataPrazo = request.form.get("data_prazo", "")
+    prioridade = request.form.get("prioridade", "")
+
+    erros = validar_tarefa(
+        nomeTarefa,
+        descricao,
+        categoria,
+        dataPrazo,
+        prioridade
+    )
+
+    if erros:
+        return render_template(
+            "formulario.html",
+            categorias=categoria,
+            dados=request.form,
+            erros=erros
+        )
+
+    if inserir_tarefa(nomeTarefa, descricao, categoria, dataPrazo, prioridade):
+        flash("Tarefa adicionada com sucesso!")
+    else:
+        flash("Não foi possível salvar. Confira a conexão com o banco.")
+
+    return redirect("/")
+
+@app.route("/concluir/<int:idtarefa>", methods=["POST"])
+def concluir(idtarefa):
+    tarefa = buscar_tarefa(idtarefa)
+    if tarefa is None or tarefa["status"] == "Concluída":
+        flash("Não há o que concluir nessa tarefa.")
+    elif concluir_tarefa(idtarefa):
+        flash("Tarefa concluída. Bom trabalho!")
+    else:
+        flash("Não foi possível concluir a tarefa.")
+    return redirect("/")
+
+#desconcluir
+@app.route("/reabrir/<int:idtarefa>", methods=["POST"])
+def reabrir(idtarefa):
+    tarefa = buscar_tarefa(idtarefa)
+    if tarefa is None or tarefa["status"] == "Pendente":
+        flash("Tarefa já está aberta")
+    else:
+        if reabrir_tarefa(idtarefa):
+            flash("Tarefa reaberta com sucesso!")
+        else:
+            flash("Não foi possível reabrir a tarefa.")
+
+    return redirect("/")
+
+@app.route("/excluir/<int:idtarefa>", methods=["GET", "POST"])
+def excluir(idtarefa):
+    tarefa = buscar_tarefa(idtarefa)
+    if tarefa is None:
+        flash("Tarefa não encontrada.")
+        return redirect("/")
+    if request.method == "GET":
+        return render_template("confirmar_exclusao.html", tarefa=tarefa)
+    apagar_tarefa(idtarefa)
+    flash("Tarefa excluída.")
+    return redirect("/")
+
+@app.route("/editar/<int:idtarefa>", methods=["GET", "POST"])
+def editar(idtarefa):
+    tarefa = buscar_tarefa(idtarefa)
+    if tarefa is None:
+        flash ("Tarefa não encontrada.")
+        return redirect("/")
+    
+    if request.method == "GET":
+        return render_template("formulario.html", categorias=CATEGORIAS, dados=tarefa, erros=[])
+
+    # POST: nome vazio mantém o valor atual
+    nome_tarefa = request.form.get("nome_tarefa", "").strip()
+    nome_tarefa = nome_tarefa or tarefa["nome_tarefa"]
+    descricao = request.form.get("descricao", "").strip()
+    categoria = request.form.get("categoria", "").strip()
+    prazo_atual = tarefa["data_prazo"].isoformat()
+    data_prazo = request.form.get("data_prazo", "") or prazo_atual
+    prioridade = request.form.get("prioridade", "")
+
+    erros = validar_tarefa(nome_tarefa, descricao,categoria, data_prazo, prioridade, prazo_atual)
+    if erros:
+        return render_template("formulario.html", categorias=CATEGORIAS, dados=request.form, erros=erros)
+    if alterar_tarefa(idtarefa, nome_tarefa, descricao, categoria, data_prazo, prioridade):
+        flash("Tarefa atualizada.")
+    else: 
+        flash("Não foi possível atualizar a tarefa.")
+    return redirect("/")
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    flash("Você saiu do sistema.")
+    return redirect("/login")
+
+@app.before_request
+def proteger_rotas():
+    publicas = ("login", "static")
+    if request.endpoint not in publicas and not session.get("logado"):
+        return redirect("/login")
+    
+@app.route("/")
+def home():
+    tarefas = consultar_tarefas()
+    return render_template("index.html", tarefas=tarefas)
+
+
+@app.route("/login", methods=['GET', 'POST'])
+def login():
+
+    if request.method == "GET":
+        return render_template("login.html")
+
+    
+    # POST
+    email = request.form.get('email')
+    senha = request.form.get('senha')
+
+    print(email)
+    print(senha)
+    if email == ADMIN_EMAIL and senha == ADMIN_SENHA:
+        session['logado'] = True
+        return redirect('/')
+    else:
+        return render_template(
+            'login.html',
+            msgerro="E-mail ou senha incorretos"
+        )
+
+
+
+
+
+
+if __name__ == "__main__":
+    app.run(debug=True, port=5000)
