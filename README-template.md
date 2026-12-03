@@ -207,7 +207,7 @@ Tabela `tarefa`:
 
 Emmanuel Camargo Chrischner
 
-* GitHub: [https://github.com/SEU-USUARIO](https://github.com/SEU-USUARIO)
+* GitHub: https://github.com/emmanuelchrischnersenai-tech/etapa-3-listar.git
 * E-mail: emmanuel.chrischner.senai@gmail.com
 
 Projeto desenvolvido para fins de estudo na disciplina de Projetos de Software I.
