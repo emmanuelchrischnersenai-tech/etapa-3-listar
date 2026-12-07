@@ -17,7 +17,7 @@
                 {% if tarefa.status == "Concluída" %}
                     line-through text-slate-400
                 {% endif %}">
-              {{ tarefa.nomeTarefa }}
+              {{ tarefa.nometarefa }}
             </span>
             {% if tarefa.descricao %}
               <p class="text-sm text-slate-600">{{ tarefa.descricao }}</p>
@@ -27,7 +27,7 @@
                 {{ tarefa.categoria }}
               </span>
               <span class="text-slate-500">
-                {{ tarefa.dataPrazo.strftime("%d/%m/%Y") }}
+                {{ tarefa.dataprazo.strftime("%d/%m/%Y") }}
               </span>
               <span class="px-2 py-1 rounded-full
                   {% if tarefa.prioridade == "ALTA" %}bg-red-100 text-red-700

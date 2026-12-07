@@ -1,20 +1,17 @@
-
-
-import mysql.connector
-from mysql.connector import Error
-
+import os
+import psycopg
+from psycopg import Error
+from psycopg.rows import dict_row
 
 def conectar():
     try:
-        conexao = mysql.connector.connect(
-            host="localhost",       # Endereço
-            user="root",            # Usuário
-            password="senai",       # Senha
-            database="estodolist"   # Database criado
+        conexao = psycopg.connect(
+            os.environ["DATABASE_URL"],
+            row_factory=dict_row,
+            prepare_threshold=None,
+            connect_timeout=10
         )
-
-        cursor = conexao.cursor(dictionary=True)
-
+        cursor = conexao.cursor()
         # Retorna duas informações: conexão e cursor
         return conexao, cursor
 
@@ -33,7 +30,7 @@ def inserir_tarefa(nome_tarefa, descricao, categoria, data_prazo, prioridade):
     try:
         sql = """
             INSERT INTO tarefa
-            (nomeTarefa, descricao, categoria, data_prazo, prioridade)
+            (nometarefa, descricao, categoria, dataprazo, prioridade)
             VALUES (%s, %s, %s, %s, %s)
         """
 
@@ -70,10 +67,10 @@ def consultar_tarefas():
         sql = """
             SELECT
                 idtarefa,
-                nomeTarefa,
+                nometarefa,
                 descricao,
                 categoria,
-                dataPrazo,
+                dataprazo,
                 prioridade,
                 status
             FROM tarefa
@@ -144,7 +141,7 @@ def reabrir_tarefa(idtarefa):
 
 # ------------------------------------------------------------
 # Essa função irá editar as informações da tarefa
-def alterar_tarefa(idtarefa, nome_tarefa, descricao, categoria, data_prazo, prioridade):
+def alterar_tarefa(idtarefa, nometarefa, descricao, categoria, dataprazo, prioridade):
 
     conexao, cursor = conectar()
 
@@ -155,19 +152,19 @@ def alterar_tarefa(idtarefa, nome_tarefa, descricao, categoria, data_prazo, prio
         sql = """
             UPDATE tarefa
             SET
-                nomeTarefa = %s,
+                nometarefa = %s,
                 descricao = %s,
                 categoria = %s,
-                dataPrazo = %s,
+                dataprazo = %s,
                 prioridade = %s
             WHERE idtarefa = %s
         """
 
         cursor.execute(sql, (
-            nome_tarefa,
+            nometarefa,
             descricao,
             categoria,
-            data_prazo,
+            dataprazo,
             prioridade,
             idtarefa
         ))

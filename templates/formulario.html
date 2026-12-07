@@ -28,7 +28,7 @@
 
                 <label for="categoria" class="block font-medium">Categoria</label>
                 <select id="categoria" name="categoria" required class="w-full border rounded-lg p-3 bg-white">
-                    {% for c in categorias %}
+                    {% for c in categoria %}
                         <option value="{{ c }}" {% if dados.categoria == c %} selected {% endif %}>
                             {{ c }}
                         </option>
